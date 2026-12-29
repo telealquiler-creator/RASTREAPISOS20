@@ -41,6 +41,7 @@ import {
   estimateNarrationDurationMs,
   isSpeechSynthesisSupported,
   loadTourVoiceDefault,
+  parseTourStepJump,
   pickPreferredFemaleSpanishVoice,
   saveTourVoiceDefault,
   speedToSpeechRate,
@@ -200,6 +201,8 @@ export function GuidedTourModal({
   const [targetRect, setTargetRect] = useState<SpotlightRect | null>(null);
   const [targetMissing, setTargetMissing] = useState(false);
   const [detailsExpanded, setDetailsExpanded] = useState(false);
+  const [hoveredStepIdx, setHoveredStepIdx] = useState<number | null>(null);
+  const [jumpInput, setJumpInput] = useState('');
   const [measuredCardHeight, setMeasuredCardHeight] = useState(200);
   const [viewport, setViewport] = useState(() =>
     typeof window !== 'undefined'
@@ -207,6 +210,7 @@ export function GuidedTourModal({
       : { width: 1440, height: 900 }
   );
   const cardRef = useRef<HTMLDivElement | null>(null);
+  const stepStripRef = useRef<HTMLDivElement | null>(null);
   const prevSignalRef = useRef<{ stepId: string; value: string } | null>(null);
   const advanceTimerRef = useRef<number | null>(null);
   const lastOpenRef = useRef(false);
@@ -356,7 +360,23 @@ export function GuidedTourModal({
   useEffect(() => {
     setDetailsExpanded(false);
     setTargetMissing(false);
+    setHoveredStepIdx(null);
   }, [currentId]);
+
+  // Keep active step mini-button visible inside the horizontal compact mobile strip
+  useEffect(() => {
+    const strip = stepStripRef.current;
+    if (!strip) return;
+    const activeBtn = strip.querySelector<HTMLButtonElement>(
+      `[data-tour-step-btn="${safeIndex}"]`
+    );
+    if (!activeBtn) return;
+    if (strip.scrollWidth > strip.clientWidth) {
+      const targetLeft =
+        activeBtn.offsetLeft - strip.clientWidth / 2 + activeBtn.clientWidth / 2;
+      strip.scrollTo({ left: Math.max(0, targetLeft), behavior: 'auto' });
+    }
+  }, [safeIndex, currentId, open, minimized]);
 
   // Observe real rendered guide card height so side/dock clamping never relies on stale estimates
   useEffect(() => {
@@ -594,6 +614,8 @@ export function GuidedTourModal({
       setIsFullMode(fullMode);
       setActiveTourId(tourId);
       setStepIndex(0);
+      setJumpInput('');
+      setHoveredStepIdx(null);
       setMinimized(false);
     },
     []
@@ -1351,13 +1373,78 @@ export function GuidedTourModal({
             </p>
           )}
 
+          {/* Numbered step mini-buttons with hover legend */}
+          {steps.length > 1 && (
+            <div
+              className={`border-t border-[#e2e8f0] ${
+                isCompactDock && !detailsExpanded ? 'pt-1.5' : 'pt-2'
+              }`}
+            >
+              {(!isCompactDock || detailsExpanded || hoveredStepIdx !== null) && (
+                <p
+                  data-testid="tour-step-hover-legend"
+                  className={`mb-1 min-h-[18px] truncate rounded px-1.5 py-0.5 text-[10px] font-bold transition-colors ${
+                    hoveredStepIdx !== null && steps[hoveredStepIdx]
+                      ? 'bg-[#eff6ff] text-[#1e3a8a]'
+                      : 'bg-[#f8fafc] text-[#64748b]'
+                  }`}
+                >
+                  {hoveredStepIdx !== null && steps[hoveredStepIdx]
+                    ? `Paso ${hoveredStepIdx + 1}: ${steps[hoveredStepIdx].title}`
+                    : 'Pasa el cursor por un número para ver a dónde te lleva:'}
+                </p>
+              )}
+              <div
+                ref={stepStripRef}
+                role="group"
+                aria-label="Ir directamente a cualquier paso del recorrido"
+                onMouseLeave={() => setHoveredStepIdx(null)}
+                className={
+                  isCompactDock && !detailsExpanded
+                    ? 'flex flex-nowrap items-center gap-1 overflow-x-auto pb-0.5'
+                    : 'flex flex-wrap items-center gap-1'
+                }
+              >
+                {steps.map((s, idx) => {
+                  const isActive = idx === safeIndex;
+                  const isPast = idx < safeIndex;
+                  const legend = `Paso ${idx + 1}: ${s.title}`;
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      data-tour-step-btn={idx}
+                      data-testid={`tour-step-mini-${idx + 1}`}
+                      title={legend}
+                      aria-label={`Ir al ${legend}`}
+                      aria-current={isActive ? 'step' : undefined}
+                      onMouseEnter={() => setHoveredStepIdx(idx)}
+                      onFocus={() => setHoveredStepIdx(idx)}
+                      onBlur={() => setHoveredStepIdx((prev) => (prev === idx ? null : prev))}
+                      onClick={() => goToIndex(idx)}
+                      className={`inline-flex h-6 min-w-[24px] shrink-0 items-center justify-center rounded px-1 text-[10px] font-extrabold tabular-nums transition-colors ${
+                        isActive
+                          ? 'bg-[#ff4d36] text-white shadow-xs ring-1 ring-[#ff4d36]/40'
+                          : isPast
+                          ? 'bg-[#dbeafe] text-[#005a91] hover:bg-[#bfdbfe]'
+                          : 'bg-[#f1f5f9] text-[#475569] hover:bg-[#e2e8f0] hover:text-[#06143d]'
+                      }`}
+                    >
+                      {idx + 1}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {/* Footer navigation */}
           <div
             className={`flex flex-wrap items-center justify-between gap-2 border-t border-[#e2e8f0] ${
               isCompactDock ? 'pt-1.5' : 'pt-2.5'
             }`}
           >
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 onClick={handleClose}
@@ -1368,6 +1455,38 @@ export function GuidedTourModal({
               <span className="text-[10.5px] font-bold text-[#94a3b8] tabular-nums">
                 {safeIndex + 1} / {steps.length}
               </span>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const targetIdx = parseTourStepJump(jumpInput, steps.length);
+                  if (targetIdx !== null) {
+                    goToIndex(targetIdx);
+                    setJumpInput('');
+                  }
+                }}
+                className="flex items-center gap-1"
+              >
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  data-testid="tour-jump-input"
+                  value={jumpInput}
+                  onChange={(e) => setJumpInput(e.target.value.replace(/[^\d]/g, '').slice(0, 4))}
+                  placeholder="#"
+                  title={`Escribe un número del 1 al ${steps.length} y pulsa Enter`}
+                  aria-label={`Ir al paso número (1 a ${steps.length})`}
+                  className="h-6 w-9 rounded-md border border-[#cbd5e1] bg-white px-1 text-center text-[11px] font-bold text-[#06143d] tabular-nums outline-none focus:border-[#0073b7]"
+                />
+                <button
+                  type="submit"
+                  data-testid="tour-jump-btn"
+                  aria-label="Ir al paso escrito"
+                  className="h-6 rounded-md bg-[#0f2342] px-1.5 text-[10px] font-extrabold text-white transition-colors hover:bg-[#005a91]"
+                >
+                  Ir
+                </button>
+              </form>
               {isCompactDock && (
                 <button
                   type="button"

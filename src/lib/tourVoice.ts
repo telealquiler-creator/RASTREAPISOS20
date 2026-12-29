@@ -1,6 +1,6 @@
 import type { TourPlaybackSpeed } from './guidedTour';
 
-export const TOUR_VOICE_STORAGE_KEY = 'rastreapisos_tour_voice_default_v1';
+export const TOUR_VOICE_STORAGE_KEY = 'rastreapisos_tour_voice_default_v2';
 
 export interface SpeechSynthesisVoiceLike {
   name: string;
@@ -251,13 +251,25 @@ export function estimateNarrationDurationMs(
 
 export function loadTourVoiceDefault(): boolean {
   try {
-    if (typeof window === 'undefined' || !window.localStorage) return true;
+    if (typeof window === 'undefined' || !window.localStorage) return false;
     const raw = window.localStorage.getItem(TOUR_VOICE_STORAGE_KEY);
-    if (raw === '0' || raw === 'false') return false;
-    return true;
+    if (raw === '1' || raw === 'true') return true;
+    return false;
   } catch {
-    return true;
+    return false;
   }
+}
+
+/**
+ * Parses a 1-based step number entered by the user and returns a valid 0-based index (or null).
+ */
+export function parseTourStepJump(raw: string, totalSteps: number): number | null {
+  if (!Number.isFinite(totalSteps) || totalSteps <= 0) return null;
+  const cleaned = raw.trim();
+  if (!/^\d+$/.test(cleaned)) return null;
+  const num = Number.parseInt(cleaned, 10);
+  if (!Number.isFinite(num) || num < 1) return null;
+  return Math.min(totalSteps, num) - 1;
 }
 
 export function saveTourVoiceDefault(enabled: boolean): void {

@@ -3,8 +3,12 @@ import assert from 'node:assert/strict';
 import {
   buildTourNarrationText,
   estimateNarrationDurationMs,
+  loadTourVoiceDefault,
+  parseTourStepJump,
   pickPreferredFemaleSpanishVoice,
+  saveTourVoiceDefault,
   speedToSpeechRate,
+  TOUR_VOICE_STORAGE_KEY,
 } from './tourVoice';
 
 test('pickPreferredFemaleSpanishVoice prefers Spanish female voices over male and foreign voices', () => {
@@ -67,4 +71,40 @@ test('speedToSpeechRate and estimateNarrationDurationMs scale properly', () => {
   const fast = estimateNarrationDurationMs(sample, 'fast');
   assert.ok(slow > normal && normal > fast);
   assert.ok(normal >= 3000 && normal <= 28000);
+});
+
+test('loadTourVoiceDefault returns false by default and respects explicit opt-in', () => {
+  const store = new Map<string, string>();
+  const prevWindow = (globalThis as { window?: unknown }).window;
+  (globalThis as { window?: unknown }).window = {
+    localStorage: {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        store.set(k, v);
+      },
+    },
+  };
+  try {
+    assert.equal(loadTourVoiceDefault(), false);
+    saveTourVoiceDefault(true);
+    assert.equal(store.get(TOUR_VOICE_STORAGE_KEY), '1');
+    assert.equal(loadTourVoiceDefault(), true);
+    saveTourVoiceDefault(false);
+    assert.equal(store.get(TOUR_VOICE_STORAGE_KEY), '0');
+    assert.equal(loadTourVoiceDefault(), false);
+  } finally {
+    (globalThis as { window?: unknown }).window = prevWindow;
+  }
+});
+
+test('parseTourStepJump parses 1-based step numbers cleanly and rejects invalid input', () => {
+  assert.equal(parseTourStepJump('1', 22), 0);
+  assert.equal(parseTourStepJump('5', 22), 4);
+  assert.equal(parseTourStepJump(' 22 ', 22), 21);
+  assert.equal(parseTourStepJump('99', 22), 21);
+  assert.equal(parseTourStepJump('0', 22), null);
+  assert.equal(parseTourStepJump('-3', 22), null);
+  assert.equal(parseTourStepJump('abc', 22), null);
+  assert.equal(parseTourStepJump('', 22), null);
+  assert.equal(parseTourStepJump('5', 0), null);
 });

@@ -601,6 +601,8 @@ export function Header({
                   )}
                 </div>
 
+                <LanguageSwitcher />
+
                 <button
                   type="button"
                   onClick={onLogout}
@@ -613,6 +615,7 @@ export function Header({
               </div>
             ) : (
               <div className="flex items-center gap-2 sm:gap-3">
+                <LanguageSwitcher />
                 <button
                   type="button"
                   onClick={() => onOpenAuth('login')}
@@ -648,7 +651,6 @@ export function Header({
               : VIEW_TITLES[currentView]}
           </p>
           <div className="flex flex-wrap items-center gap-2">
-            <LanguageSwitcher />
             {onOpenFullTour && (
               <button
                 type="button"

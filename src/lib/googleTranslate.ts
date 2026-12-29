@@ -57,6 +57,8 @@ const CODE_ALIASES: Record<string, string> = {
   'crh-latn': 'crh',
   'zh-cn': 'zh-CN',
   'zh-tw': 'zh-TW',
+  'tlh-latn': 'tlh',
+  klingon: 'tlh',
 };
 
 /**
@@ -310,6 +312,7 @@ export const LANGUAGE_CATALOG: Record<string, LanguageMeta> = {
   hak: { nameEs: 'Hakka', flagCode: 'tw' },
   hsn: { nameEs: 'Xiang', flagCode: 'cn' },
   nan: { nameEs: 'Min Nan', flagCode: 'tw' },
+  tlh: { nameEs: 'Klingon (tlhIngan Hol)', nativeName: 'tlhIngan Hol', flagCode: 'klingon' },
 };
 
 export function normalizeLanguageCode(rawCode: string): string {
@@ -378,8 +381,13 @@ export function mergeWithGoogleOptions(
     }
   }
 
+  // Always keep Klingon (tlhIngan Hol) available even though Google Translate omits it
+  if (!map.has('tlh')) {
+    map.set('tlh', getLanguageMeta('tlh'));
+  }
+
   // If Google hasn't injected options yet, fall back to our full catalog
-  if (map.size <= 1) {
+  if (map.size <= 2) {
     return getDefaultLanguageList();
   }
 
@@ -524,11 +532,50 @@ export function readGoogleComboOptions(): Array<{ code: string; label: string }>
   return opts;
 }
 
-export function applyGoogleTranslateLanguage(targetCode: string): 'applied' | 'queued' | 'reloading' {
+export function applyGoogleTranslateLanguage(
+  targetCode: string
+): 'applied' | 'queued' | 'reloading' | 'klingon-local' {
   if (typeof document === 'undefined') return 'queued';
   installGoogleTranslateReactPatch();
 
   const normalized = normalizeLanguageCode(targetCode);
+  if (normalized === 'tlh') {
+    const combo = document.querySelector<HTMLSelectElement>('.goog-te-combo');
+    const googleHasTlh = combo
+      ? Array.from(combo.options).find(
+          (opt) => normalizeLanguageCode(opt.value) === 'tlh'
+        )
+      : null;
+    if (combo && googleHasTlh) {
+      const cookieVal = buildGoogTransCookieValue(googleHasTlh.value, GT_SOURCE_LANG);
+      setGoogTransCookie(cookieVal);
+      try {
+        window.localStorage.setItem('rp_selected_lang', 'tlh');
+      } catch {
+        // ignore storage errors
+      }
+      combo.value = googleHasTlh.value;
+      combo.dispatchEvent(new Event('change', { bubbles: true }));
+      return 'applied';
+    }
+
+    // Google Translate does not natively support Klingon: clear Google cookie and use local mode
+    setGoogTransCookie('');
+    try {
+      window.localStorage.setItem('rp_selected_lang', 'tlh');
+    } catch {
+      // ignore storage errors
+    }
+    const isGoogleTranslated =
+      document.documentElement.classList.contains('translated-ltr') ||
+      document.documentElement.classList.contains('translated-rtl');
+    if (isGoogleTranslated) {
+      window.location.reload();
+      return 'reloading';
+    }
+    return 'klingon-local';
+  }
+
   if (normalized === GT_SOURCE_LANG) {
     setGoogTransCookie('');
     try {
@@ -619,7 +666,7 @@ export function loadGoogleTranslateElement(
         onOptionsReady(opts);
         // Apply any saved preference if user selected before Google finished loading
         const saved = getSavedPreferredLanguage();
-        if (saved !== 'es') {
+        if (saved !== 'es' && saved !== 'tlh') {
           const combo = document.querySelector<HTMLSelectElement>('.goog-te-combo');
           if (combo && normalizeLanguageCode(combo.value) !== saved) {
             applyGoogleTranslateLanguage(saved);

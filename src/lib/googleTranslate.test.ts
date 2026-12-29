@@ -28,11 +28,15 @@ test('getLanguageMeta attaches crisp flag codes including Spain regional languag
   assert.equal(getLanguageMeta('gl').flagCode, 'es-ga');
   assert.equal(getLanguageMeta('ar').flagCode, 'arab');
   assert.equal(getLanguageMeta('eo').flagCode, 'un');
+  assert.equal(getLanguageMeta('tlh').flagCode, 'klingon');
+  assert.equal(getLanguageMeta('tlh').label, 'Klingon (tlhIngan Hol)');
+  assert.equal(normalizeLanguageCode('klingon'), 'tlh');
+  assert.equal(normalizeLanguageCode('tlh-Latn'), 'tlh');
   assert.equal(getLanguageMeta('xx-unknown', 'Klingon').flagCode, null);
   assert.equal(getLanguageMeta('xx-unknown', 'klingon').label, 'Klingon');
 });
 
-test('mergeWithGoogleOptions preserves all Google options with Spanish pinned first', () => {
+test('mergeWithGoogleOptions preserves all Google options with Spanish pinned first and Klingon retained', () => {
   const merged = mergeWithGoogleOptions([
     { code: 'zu', label: 'zulú' },
     { code: 'en', label: 'inglés' },
@@ -46,6 +50,7 @@ test('mergeWithGoogleOptions preserves all Google options with Spanish pinned fi
   assert.ok(merged.some((l) => l.code === 'en' && l.flagCode === 'gb'));
   assert.ok(merged.some((l) => l.code === 'iw' && l.flagCode === 'il'));
   assert.ok(merged.some((l) => l.code === 'ca' && l.flagCode === 'es-ct'));
+  assert.ok(merged.some((l) => l.code === 'tlh' && l.flagCode === 'klingon'));
   assert.ok(merged.some((l) => l.code === 'new-lang' && l.label === 'Idioma nuevo'));
 });
 
