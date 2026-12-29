@@ -1015,7 +1015,6 @@ export function GuidedTourModal({
     maxHeight: isCompactDock && detailsExpanded
       ? Math.max(240, viewport.height - headerBottomSafe - 24)
       : layout.maxHeight,
-    overflowY: 'auto',
   };
 
   const nextTourIdx = roleOrder.indexOf(currentTourId);
@@ -1027,6 +1026,33 @@ export function GuidedTourModal({
 
   const showExpandedBody = isSidePanel || detailsExpanded;
 
+  // Build single seamless SVG cutout path so fractional DPR scaling never shows a hairline gap
+  const holeX = targetRect ? Math.max(0, targetRect.left) : 0;
+  const holeY = targetRect ? Math.max(0, targetRect.top) : 0;
+  const holeW = targetRect
+    ? Math.max(0, Math.min(viewport.width - holeX, targetRect.width))
+    : 0;
+  const holeH = targetRect
+    ? Math.max(0, Math.min(viewport.height - holeY, targetRect.height))
+    : 0;
+  const holeR = Math.min(12, holeW / 2, holeH / 2);
+  const cutoutPath =
+    targetRect && !isFullPageTarget
+      ? [
+          `M 0 0 H ${viewport.width} V ${viewport.height} H 0 Z`,
+          `M ${holeX + holeR} ${holeY}`,
+          `H ${holeX + holeW - holeR}`,
+          `Q ${holeX + holeW} ${holeY} ${holeX + holeW} ${holeY + holeR}`,
+          `V ${holeY + holeH - holeR}`,
+          `Q ${holeX + holeW} ${holeY + holeH} ${holeX + holeW - holeR} ${holeY + holeH}`,
+          `H ${holeX + holeR}`,
+          `Q ${holeX} ${holeY + holeH} ${holeX} ${holeY + holeH - holeR}`,
+          `V ${holeY + holeR}`,
+          `Q ${holeX} ${holeY} ${holeX + holeR} ${holeY}`,
+          'Z',
+        ].join(' ')
+      : '';
+
   return (
     <div
       className="fixed inset-0 z-[80] pointer-events-none"
@@ -1035,40 +1061,31 @@ export function GuidedTourModal({
       data-tour-placement={layout.placement}
       data-tour-compact={isCompactDock ? 'true' : 'false'}
     >
-      {/* Click-through spotlight backdrop: 4 dim panels around the target cutout */}
+      {/* Seamless single-path SVG spotlight backdrop (zero seams at any DPR / Windows scaling) */}
       {targetRect && !isFullPageTarget ? (
         <>
+          <svg
+            aria-hidden="true"
+            width={viewport.width}
+            height={viewport.height}
+            viewBox={`0 0 ${viewport.width} ${viewport.height}`}
+            className="pointer-events-none fixed inset-0 h-full w-full"
+            shapeRendering="geometricPrecision"
+          >
+            <path
+              d={cutoutPath}
+              fill="rgba(6, 20, 61, 0.45)"
+              fillRule="evenodd"
+              style={{ pointerEvents: 'auto' }}
+            />
+          </svg>
           <div
-            className="pointer-events-auto fixed left-0 right-0 top-0 bg-[#06143d]/45 transition-all duration-200"
-            style={{ height: Math.max(0, targetRect.top) }}
-          />
-          <div
-            className="pointer-events-auto fixed left-0 right-0 bottom-0 bg-[#06143d]/45 transition-all duration-200"
-            style={{ top: Math.max(0, targetRect.top + targetRect.height) }}
-          />
-          <div
-            className="pointer-events-auto fixed left-0 bg-[#06143d]/45 transition-all duration-200"
+            className="pointer-events-none fixed rounded-xl border-[3px] border-[#ff4d36] shadow-[0_0_0_4px_rgba(255,77,54,0.28)]"
             style={{
-              top: Math.max(0, targetRect.top),
-              height: Math.max(0, targetRect.height),
-              width: Math.max(0, targetRect.left),
-            }}
-          />
-          <div
-            className="pointer-events-auto fixed right-0 bg-[#06143d]/45 transition-all duration-200"
-            style={{
-              top: Math.max(0, targetRect.top),
-              height: Math.max(0, targetRect.height),
-              left: Math.max(0, targetRect.left + targetRect.width),
-            }}
-          />
-          <div
-            className="pointer-events-none fixed rounded-xl border-[3px] border-[#ff4d36] shadow-[0_0_0_4px_rgba(255,77,54,0.28)] transition-all duration-200"
-            style={{
-              top: Math.max(0, targetRect.top),
-              left: Math.max(0, targetRect.left),
-              width: Math.max(0, targetRect.width),
-              height: Math.max(0, targetRect.height),
+              top: holeY,
+              left: holeX,
+              width: holeW,
+              height: holeH,
             }}
           />
         </>
@@ -1079,12 +1096,12 @@ export function GuidedTourModal({
         ref={cardRef}
         style={cardStyle}
         data-testid="guided-tour-card"
-        className="pointer-events-auto z-[90] overflow-x-hidden rounded-2xl border border-[#0f2342]/15 bg-white shadow-2xl transition-all duration-200"
+        className="pointer-events-auto z-[90] flex flex-col overflow-hidden rounded-2xl border border-[#0f2342]/15 bg-white shadow-2xl"
       >
         {/* Top dark header bar */}
         <div
-          className={`sticky top-0 z-10 bg-[#06143d] text-white ${
-            isCompactDock ? 'px-3 py-1.5' : 'px-3.5 py-2.5'
+          className={`shrink-0 bg-[#06143d] text-white ${
+            isCompactDock ? 'px-3 py-1.5' : 'px-3 py-2'
           }`}
         >
           <div className="flex items-center justify-between gap-2">
@@ -1223,9 +1240,9 @@ export function GuidedTourModal({
             </div>
           </div>
 
-          {/* Role-ordered minirecorridos quick switcher (shown in side-rail or when expanded) */}
+          {/* Role-ordered minirecorridos quick switcher (single compact row) */}
           {showExpandedBody && (
-            <div className="mt-2 flex flex-wrap items-center gap-1">
+            <div className="mt-1.5 flex flex-wrap items-center gap-1">
               {roleCatalog.map((item) => {
                 const active = currentTourId === item.id;
                 return (
@@ -1236,7 +1253,7 @@ export function GuidedTourModal({
                       setAutoPlay(false);
                       selectTour(item.id, false);
                     }}
-                    className={`shrink-0 rounded-md px-2 py-0.5 text-[10px] font-bold transition-colors ${
+                    className={`shrink-0 rounded px-1.5 py-0.5 text-[9.5px] font-bold leading-none transition-colors ${
                       active
                         ? item.id === 'verificador' || item.id === 'crm'
                           ? 'bg-[#0b7a4b] text-white'
@@ -1251,27 +1268,27 @@ export function GuidedTourModal({
             </div>
           )}
 
-          {/* Voice default status + Playback speed selector (shown in side-rail or when expanded) */}
+          {/* Voice default status + Playback speed selector */}
           {showExpandedBody && (
-            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-1.5">
+            <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-white/10 pt-1">
               <div className="flex min-w-0 items-center gap-1.5">
-                <span className="shrink-0 rounded bg-white/15 px-1.5 py-0.5 text-[9.5px] font-bold text-white/90">
+                <span className="shrink-0 rounded bg-white/15 px-1.5 py-0.5 text-[9px] font-bold text-white/90 leading-none">
                   {TOUR_ROLE_LABELS[effectiveRole]}
                 </span>
-                <span className="truncate text-[10px] font-bold text-white/80">
+                <span className="truncate text-[9.5px] font-bold text-white/80">
                   {autoPlay
                     ? isSpeaking && voiceEnabledDefault
                       ? 'Explicando con voz...'
                       : 'Reproduciendo...'
                     : voiceEnabledDefault
-                    ? 'Voz por defecto: ON'
-                    : 'Voz por defecto: OFF'}
+                    ? 'Voz: ON'
+                    : 'Voz: OFF'}
                 </span>
               </div>
               <div
                 role="group"
                 aria-label="Velocidad de reproducción"
-                className="flex items-center gap-1"
+                className="flex shrink-0 items-center gap-1"
               >
                 {TOUR_SPEED_OPTIONS.map((opt) => {
                   const selected = playbackSpeed === opt.id;
@@ -1282,7 +1299,7 @@ export function GuidedTourModal({
                       title={opt.title}
                       aria-pressed={selected}
                       onClick={() => setPlaybackSpeed(opt.id)}
-                      className={`rounded-md px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums transition-colors ${
+                      className={`rounded px-1.5 py-0.5 text-[9.5px] font-extrabold leading-none tabular-nums transition-colors ${
                         selected
                           ? 'bg-[#fbbf24] text-[#06143d]'
                           : 'bg-white/10 text-white/80 hover:bg-white/20 hover:text-white'
@@ -1307,12 +1324,12 @@ export function GuidedTourModal({
           )}
         </div>
 
-        {/* Body */}
-        <div className={isCompactDock ? 'space-y-1.5 px-3 py-2' : 'space-y-2.5 p-3.5'}>
+        {/* Scrollable body (compact so desktop/laptop needs zero scrolling) */}
+        <div className={`min-h-0 flex-1 overflow-y-auto ${isCompactDock ? 'space-y-1.5 px-3 py-1.5' : 'space-y-2 px-3 py-2.5'}`}>
           <div className="flex items-start justify-between gap-2">
             <h3
               className={`font-display font-extrabold leading-snug text-[#06143d] ${
-                isCompactDock ? 'text-sm' : 'text-[15px]'
+                isCompactDock ? 'text-sm' : 'text-[14.5px]'
               }`}
             >
               {current.title}
@@ -1326,27 +1343,27 @@ export function GuidedTourModal({
 
           <p
             className={`leading-snug text-[#334155] ${
-              isCompactDock && !detailsExpanded ? 'text-[11.5px] line-clamp-2' : 'text-xs'
+              isCompactDock && !detailsExpanded ? 'text-[11.5px] line-clamp-2' : 'text-[11.5px]'
             }`}
           >
             {current.summary}
           </p>
 
           {showExpandedBody && (
-            <div className="rounded-lg border border-[#bfdbfe] bg-[#eff6ff] px-2.5 py-1.5 text-[11.5px] font-semibold text-[#1e3a8a]">
+            <div className="rounded-lg border border-[#bfdbfe] bg-[#eff6ff] px-2 py-1 text-[11px] font-semibold leading-snug text-[#1e3a8a]">
               {current.howTo}
             </div>
           )}
 
           {showExpandedBody && current.bullets.length > 0 && (
-            <ul className="space-y-1">
+            <ul className="space-y-0.5">
               {current.bullets.map((bullet) => (
                 <li
                   key={bullet}
-                  className="flex items-start gap-1.5 text-[11px] font-medium text-[#475569]"
+                  className="flex items-start gap-1.5 text-[10.5px] font-medium leading-snug text-[#475569]"
                 >
                   <CheckCircle2
-                    className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0b7a4b]"
+                    className="mt-0.5 h-3 w-3 shrink-0 text-[#0b7a4b]"
                     aria-hidden="true"
                   />
                   <span>{bullet}</span>
@@ -1362,13 +1379,13 @@ export function GuidedTourModal({
           )}
 
           {advanceNotice && (
-            <div className="rounded-md border border-[#a7f3d0] bg-[#ecfdf5] px-2.5 py-1 text-[11px] font-extrabold text-[#065f46]">
+            <div className="rounded-md border border-[#a7f3d0] bg-[#ecfdf5] px-2 py-1 text-[10.5px] font-extrabold text-[#065f46]">
               {advanceNotice}
             </div>
           )}
 
           {!advanceNotice && !targetMissing && showExpandedBody && current.advanceHint && (
-            <p className="text-[11px] font-semibold text-[#0073b7]">
+            <p className="text-[10.5px] font-semibold text-[#0073b7]">
               {current.advanceHint}
             </p>
           )}
@@ -1377,13 +1394,13 @@ export function GuidedTourModal({
           {steps.length > 1 && (
             <div
               className={`border-t border-[#e2e8f0] ${
-                isCompactDock && !detailsExpanded ? 'pt-1.5' : 'pt-2'
+                isCompactDock && !detailsExpanded ? 'pt-1' : 'pt-1.5'
               }`}
             >
               {(!isCompactDock || detailsExpanded || hoveredStepIdx !== null) && (
                 <p
                   data-testid="tour-step-hover-legend"
-                  className={`mb-1 min-h-[18px] truncate rounded px-1.5 py-0.5 text-[10px] font-bold transition-colors ${
+                  className={`mb-1 min-h-[16px] truncate rounded px-1.5 py-0.5 text-[9.5px] font-bold leading-tight transition-colors ${
                     hoveredStepIdx !== null && steps[hoveredStepIdx]
                       ? 'bg-[#eff6ff] text-[#1e3a8a]'
                       : 'bg-[#f8fafc] text-[#64748b]'
@@ -1401,8 +1418,8 @@ export function GuidedTourModal({
                 onMouseLeave={() => setHoveredStepIdx(null)}
                 className={
                   isCompactDock && !detailsExpanded
-                    ? 'flex flex-nowrap items-center gap-1 overflow-x-auto pb-0.5'
-                    : 'flex flex-wrap items-center gap-1'
+                    ? 'flex flex-nowrap items-center gap-0.5 overflow-x-auto pb-0.5'
+                    : 'flex flex-wrap items-center gap-0.5'
                 }
               >
                 {steps.map((s, idx) => {
@@ -1422,7 +1439,7 @@ export function GuidedTourModal({
                       onFocus={() => setHoveredStepIdx(idx)}
                       onBlur={() => setHoveredStepIdx((prev) => (prev === idx ? null : prev))}
                       onClick={() => goToIndex(idx)}
-                      className={`inline-flex h-6 min-w-[24px] shrink-0 items-center justify-center rounded px-1 text-[10px] font-extrabold tabular-nums transition-colors ${
+                      className={`inline-flex h-5 min-w-[21px] shrink-0 items-center justify-center rounded px-0.5 text-[9.5px] font-extrabold leading-none tabular-nums transition-colors ${
                         isActive
                           ? 'bg-[#ff4d36] text-white shadow-xs ring-1 ring-[#ff4d36]/40'
                           : isPast
@@ -1437,13 +1454,14 @@ export function GuidedTourModal({
               </div>
             </div>
           )}
+        </div>
 
-          {/* Footer navigation */}
-          <div
-            className={`flex flex-wrap items-center justify-between gap-2 border-t border-[#e2e8f0] ${
-              isCompactDock ? 'pt-1.5' : 'pt-2.5'
-            }`}
-          >
+        {/* Pinned footer navigation — always visible even on short laptop viewports */}
+        <div
+          className={`shrink-0 flex flex-wrap items-center justify-between gap-2 border-t border-[#e2e8f0] bg-white ${
+            isCompactDock ? 'px-3 py-1.5' : 'px-3 py-2'
+          }`}
+        >
             <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
@@ -1529,7 +1547,6 @@ export function GuidedTourModal({
               </button>
             </div>
           </div>
-        </div>
       </div>
     </div>
   );
