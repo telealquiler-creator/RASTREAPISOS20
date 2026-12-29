@@ -4637,12 +4637,6 @@ export default function App() {
                     <option value="price-asc">Precio: menor a mayor</option>
                     <option value="price-desc">Precio: mayor a menor</option>
                   </select>
-                  <SectionHelpButton
-                    tourId="anuncio"
-                    onClick={() => openTourFor('anuncio', false)}
-                    label="Ver recorrido de ayuda para anuncios"
-                    compact
-                  />
                 </div>
               </div>
 

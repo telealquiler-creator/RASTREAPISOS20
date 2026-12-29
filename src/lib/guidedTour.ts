@@ -537,10 +537,13 @@ export function computeTourCardLayout(
 
   // Helper to dock compactly at top or bottom with strict height cap so the target stays visible
   const dockVertical = (placement: 'top' | 'bottom'): TourCardLayoutResult => {
-    const usableHeight = Math.max(140, vh - headerBottom - margin * 2);
+    const usableHeight = Math.max(150, vh - headerBottom - margin * 2);
     const maxDockRatio = isMobile ? 0.38 : isTablet ? 0.32 : 0.28;
     const hardCap = isMobile ? 250 : isTablet ? 240 : 215;
-    const maxHeight = Math.max(128, Math.min(hardCap, Math.round(usableHeight * maxDockRatio)));
+    const maxHeight = Math.max(
+      Math.min(165, usableHeight),
+      Math.min(hardCap, Math.round(usableHeight * maxDockRatio))
+    );
     const width = Math.min(isMobile ? vw - margin * 2 : isTablet ? vw - margin * 2 : 760, vw - margin * 2);
     const left = Math.round((vw - width) / 2);
     const reserved = maxHeight + gap;
@@ -580,8 +583,9 @@ export function computeTourCardLayout(
   const spaceBelow = Math.max(0, vh - (target.top + target.height) - gap - margin);
 
   // On desktop (>= 1024px) try zero-overlap side placement first!
+  // Allow up to 460px width so text wraps less and all step buttons stay visible with zero scroll.
   const minSideWidth = 280;
-  const maxSideWidth = 376;
+  const maxSideWidth = 460;
 
   if (!isMobile && !isTablet) {
     const pickRight = (): TourCardLayoutResult | null => {
@@ -589,7 +593,7 @@ export function computeTourCardLayout(
       const width = Math.min(maxSideWidth, Math.floor(spaceRight));
       const left = Math.min(vw - width - margin, Math.round(target.left + target.width + gap));
       const maxHeight = Math.max(200, vh - headerBottom - margin * 2);
-      const estH = Math.min(maxHeight, input.cardHeight ?? 360);
+      const estH = Math.min(maxHeight, input.cardHeight ?? 340);
       const top = Math.max(
         headerBottom + margin,
         Math.min(vh - estH - margin, Math.round(target.top))
@@ -611,7 +615,7 @@ export function computeTourCardLayout(
       const width = Math.min(maxSideWidth, Math.floor(spaceLeft));
       const left = Math.max(margin, Math.round(target.left - gap - width));
       const maxHeight = Math.max(200, vh - headerBottom - margin * 2);
-      const estH = Math.min(maxHeight, input.cardHeight ?? 360);
+      const estH = Math.min(maxHeight, input.cardHeight ?? 340);
       const top = Math.max(
         headerBottom + margin,
         Math.min(vh - estH - margin, Math.round(target.top))

@@ -88,7 +88,6 @@ export function Header({
   unlockCredits = 0,
   creditsEnabled = false,
   onOpenCart,
-  onOpenTour,
   onOpenFullTour,
   onOpenAccountTour,
   lastNewItemsAt,
@@ -299,20 +298,6 @@ export function Header({
                   Verificador
                 </button>
               )}
-              {onOpenTour && (
-                <button
-                  type="button"
-                  data-tour="help-nav"
-                  onClick={onOpenTour}
-                  aria-label="Ver ayuda"
-                  title="Ver ayuda interactiva de esta pantalla"
-                  className="inline-flex h-8 items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-[#bfdbfe] bg-[#eff6ff] px-2.5 text-xs font-bold text-[#005a91] transition-colors hover:border-[#0073b7] hover:bg-[#dbeafe] hover:text-[#06143d]"
-                >
-                  <Compass className="h-3.5 w-3.5 shrink-0 text-[#0073b7]" aria-hidden="true" />
-                  <span className="lg:hidden">Ayuda</span>
-                  <span className="hidden lg:inline">Ver ayuda</span>
-                </button>
-              )}
             </nav>
           </div>
 
@@ -333,18 +318,6 @@ export function Header({
 
           {/* Right zone */}
           <div className="flex shrink-0 items-center gap-2 sm:gap-4">
-            {onOpenTour && (
-              <button
-                type="button"
-                onClick={onOpenTour}
-                aria-label="Ver ayuda"
-                title="Ver ayuda interactiva de esta pantalla"
-                className="inline-flex h-9 shrink-0 items-center gap-1 rounded-lg border border-[#d6dee8] bg-[#f8fafc] px-2 text-xs font-bold text-[#0f2342] transition-colors hover:border-[#0073b7] hover:text-[#0073b7] md:hidden"
-              >
-                <Compass className="h-4 w-4 text-[#0073b7]" aria-hidden="true" />
-                <span className="hidden min-[400px]:inline">Ayuda</span>
-              </button>
-            )}
             {creditsEnabled && isAuthenticated && !isPartnerRestrictedRole && (
               <button
                 type="button"

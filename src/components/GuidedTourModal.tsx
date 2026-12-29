@@ -210,6 +210,7 @@ export function GuidedTourModal({
       : { width: 1440, height: 900 }
   );
   const cardRef = useRef<HTMLDivElement | null>(null);
+  const bodyRef = useRef<HTMLDivElement | null>(null);
   const stepStripRef = useRef<HTMLDivElement | null>(null);
   const prevSignalRef = useRef<{ stepId: string; value: string } | null>(null);
   const advanceTimerRef = useRef<number | null>(null);
@@ -361,6 +362,9 @@ export function GuidedTourModal({
     setDetailsExpanded(false);
     setTargetMissing(false);
     setHoveredStepIdx(null);
+    if (bodyRef.current) {
+      bodyRef.current.scrollTop = 0;
+    }
   }, [currentId]);
 
   // Keep active step mini-button visible inside the horizontal compact mobile strip
@@ -1324,8 +1328,13 @@ export function GuidedTourModal({
           )}
         </div>
 
-        {/* Scrollable body (compact so desktop/laptop needs zero scrolling) */}
-        <div className={`min-h-0 flex-1 overflow-y-auto ${isCompactDock ? 'space-y-1.5 px-3 py-1.5' : 'space-y-2 px-3 py-2.5'}`}>
+        {/* Scrollable body — always starts at title/summary so instructions are readable */}
+        <div
+          ref={bodyRef}
+          className={`min-h-0 flex-1 overflow-y-auto ${
+            isCompactDock ? 'space-y-1 px-3 py-1.5' : 'space-y-1.5 px-3 py-2'
+          }`}
+        >
           <div className="flex items-start justify-between gap-2">
             <h3
               className={`font-display font-extrabold leading-snug text-[#06143d] ${
@@ -1389,74 +1398,75 @@ export function GuidedTourModal({
               {current.advanceHint}
             </p>
           )}
-
-          {/* Numbered step mini-buttons with hover legend */}
-          {steps.length > 1 && (
-            <div
-              className={`border-t border-[#e2e8f0] ${
-                isCompactDock && !detailsExpanded ? 'pt-1' : 'pt-1.5'
-              }`}
-            >
-              {(!isCompactDock || detailsExpanded || hoveredStepIdx !== null) && (
-                <p
-                  data-testid="tour-step-hover-legend"
-                  className={`mb-1 min-h-[16px] truncate rounded px-1.5 py-0.5 text-[9.5px] font-bold leading-tight transition-colors ${
-                    hoveredStepIdx !== null && steps[hoveredStepIdx]
-                      ? 'bg-[#eff6ff] text-[#1e3a8a]'
-                      : 'bg-[#f8fafc] text-[#64748b]'
-                  }`}
-                >
-                  {hoveredStepIdx !== null && steps[hoveredStepIdx]
-                    ? `Paso ${hoveredStepIdx + 1}: ${steps[hoveredStepIdx].title}`
-                    : 'Pasa el cursor por un número para ver a dónde te lleva:'}
-                </p>
-              )}
-              <div
-                ref={stepStripRef}
-                role="group"
-                aria-label="Ir directamente a cualquier paso del recorrido"
-                onMouseLeave={() => setHoveredStepIdx(null)}
-                className={
-                  isCompactDock && !detailsExpanded
-                    ? 'flex flex-nowrap items-center gap-0.5 overflow-x-auto pb-0.5'
-                    : 'flex flex-wrap items-center gap-0.5'
-                }
-              >
-                {steps.map((s, idx) => {
-                  const isActive = idx === safeIndex;
-                  const isPast = idx < safeIndex;
-                  const legend = `Paso ${idx + 1}: ${s.title}`;
-                  return (
-                    <button
-                      key={s.id}
-                      type="button"
-                      data-tour-step-btn={idx}
-                      data-testid={`tour-step-mini-${idx + 1}`}
-                      title={legend}
-                      aria-label={`Ir al ${legend}`}
-                      aria-current={isActive ? 'step' : undefined}
-                      onMouseEnter={() => setHoveredStepIdx(idx)}
-                      onFocus={() => setHoveredStepIdx(idx)}
-                      onBlur={() => setHoveredStepIdx((prev) => (prev === idx ? null : prev))}
-                      onClick={() => goToIndex(idx)}
-                      className={`inline-flex h-5 min-w-[21px] shrink-0 items-center justify-center rounded px-0.5 text-[9.5px] font-extrabold leading-none tabular-nums transition-colors ${
-                        isActive
-                          ? 'bg-[#ff4d36] text-white shadow-xs ring-1 ring-[#ff4d36]/40'
-                          : isPast
-                          ? 'bg-[#dbeafe] text-[#005a91] hover:bg-[#bfdbfe]'
-                          : 'bg-[#f1f5f9] text-[#475569] hover:bg-[#e2e8f0] hover:text-[#06143d]'
-                      }`}
-                    >
-                      {idx + 1}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
         </div>
 
-        {/* Pinned footer navigation — always visible even on short laptop viewports */}
+        {/* Dedicated compact step mini-buttons bar (pinned above footer, never hides title/summary) */}
+        {steps.length > 1 && (
+          <div
+            className={`shrink-0 border-t border-[#e2e8f0] bg-[#f8fafc]/80 px-3 ${
+              isCompactDock && !detailsExpanded ? 'py-1' : 'py-1.5'
+            }`}
+          >
+            {(!isCompactDock || detailsExpanded || hoveredStepIdx !== null) && (
+              <p
+                data-testid="tour-step-hover-legend"
+                className={`mb-1 min-h-[15px] truncate rounded px-1.5 py-0.5 text-[9.5px] font-bold leading-tight transition-colors ${
+                  hoveredStepIdx !== null && steps[hoveredStepIdx]
+                    ? 'bg-[#eff6ff] text-[#1e3a8a]'
+                    : 'text-[#64748b]'
+                }`}
+              >
+                {hoveredStepIdx !== null && steps[hoveredStepIdx]
+                  ? `Paso ${hoveredStepIdx + 1}: ${steps[hoveredStepIdx].title}`
+                  : 'Pasa el cursor por un número para ver a dónde te lleva:'}
+              </p>
+            )}
+            <div
+              ref={stepStripRef}
+              role="group"
+              aria-label="Ir directamente a cualquier paso del recorrido"
+              onMouseLeave={() => setHoveredStepIdx(null)}
+              className={
+                (isCompactDock && !detailsExpanded) ||
+                (steps.length > 35 && viewport.height < 720)
+                  ? 'flex flex-nowrap items-center gap-0.5 overflow-x-auto pb-0.5'
+                  : 'flex flex-wrap items-center gap-0.5'
+              }
+            >
+              {steps.map((s, idx) => {
+                const isActive = idx === safeIndex;
+                const isPast = idx < safeIndex;
+                const legend = `Paso ${idx + 1}: ${s.title}`;
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    data-tour-step-btn={idx}
+                    data-testid={`tour-step-mini-${idx + 1}`}
+                    title={legend}
+                    aria-label={`Ir al ${legend}`}
+                    aria-current={isActive ? 'step' : undefined}
+                    onMouseEnter={() => setHoveredStepIdx(idx)}
+                    onFocus={() => setHoveredStepIdx(idx)}
+                    onBlur={() => setHoveredStepIdx((prev) => (prev === idx ? null : prev))}
+                    onClick={() => goToIndex(idx)}
+                    className={`inline-flex h-5 min-w-[21px] shrink-0 items-center justify-center rounded px-0.5 text-[9.5px] font-extrabold leading-none tabular-nums transition-colors ${
+                      isActive
+                        ? 'bg-[#ff4d36] text-white shadow-xs ring-1 ring-[#ff4d36]/40'
+                        : isPast
+                        ? 'bg-[#dbeafe] text-[#005a91] hover:bg-[#bfdbfe]'
+                        : 'bg-white text-[#475569] ring-1 ring-[#cbd5e1]/60 hover:bg-[#e2e8f0] hover:text-[#06143d]'
+                    }`}
+                  >
+                    {idx + 1}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Pinned footer navigation — always visible on every screen size */}
         <div
           className={`shrink-0 flex flex-wrap items-center justify-between gap-2 border-t border-[#e2e8f0] bg-white ${
             isCompactDock ? 'px-3 py-1.5' : 'px-3 py-2'
